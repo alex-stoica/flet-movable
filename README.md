@@ -1,13 +1,13 @@
 # flet-movable
 
-Native bounded dragging. Flet 1.1.x, Flutter 3.47+. Experimental; Android tested.
+Experimental native bounded drag. Android-tested. Flet 1.1.x / Flutter 3.47+
 
-```sh
-pip install flet-movable
-```
+`pip install flet-movable`
 
-[Demo](demo/main.py): duration, borders, haptics, JSON start/end/cancel events.
-Cancellation restores position. App-managed persistence.
+[Snap, dock, lock axes, autosize](flet_movable/README.md)
 
-Build demo: `flet build apk --yes`.
-Major/minor changes require [release notes](CHANGELOG.md). CI checks tests and packaging.
+[Demo](demo/main.py) / `flet build apk --yes`
+
+Hold/border/haptics. JSON start/end/cancel (restores). Save x/y yourself.
+
+CI tests/packages. [Major/minor notes](CHANGELOG.md) required.

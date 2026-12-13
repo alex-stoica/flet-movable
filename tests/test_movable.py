@@ -4,6 +4,8 @@ import weakref
 from unittest.mock import AsyncMock, MagicMock
 
 import flet as ft
+import msgpack
+from flet.messaging.protocol import configure_encode_object_for_msgpack
 from flet_movable import Movable
 
 
@@ -16,6 +18,54 @@ class MovableTests(unittest.TestCase):
             {"item_width": 0},
             {"item_height": -1},
             {"edge_padding": -1},
+        ):
+            with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
+                Movable(**kwargs).before_update()
+
+    def test_motion_defaults_and_combinations(self):
+        default = Movable()
+        self.assertEqual((default.item_width, default.item_height), (232, 72))
+        self.assertFalse(default.auto_size)
+        self.assertIsNone(default.snap_grid)
+        self.assertIsNone(default.axis)
+        self.assertIsNone(default.dock)
+        self.assertIsNone(default.dock_distance)
+        for axis, edges in (
+            (ft.Axis.HORIZONTAL, ("left", "right", "nearest")),
+            (ft.Axis.VERTICAL, ("top", "bottom", "nearest")),
+        ):
+            for edge in edges:
+                Movable(
+                    auto_size=True, axis=axis, dock=edge, dock_distance=0, snap_grid=2.5
+                ).before_update()
+
+    def test_motion_settings_reach_flutter(self):
+        control = Movable(
+            auto_size=True, axis=ft.Axis.HORIZONTAL, snap_grid=16,
+            dock="nearest", dock_distance=0,
+        )
+        encode = configure_encode_object_for_msgpack(ft.Control)
+        payload = msgpack.unpackb(msgpack.packb(control, default=encode))
+        self.assertTrue(payload["auto_size"])
+        self.assertEqual(payload["axis"], "horizontal")
+        self.assertEqual(payload["snap_grid"], 16)
+        self.assertEqual(payload["dock"], "nearest")
+        self.assertEqual(payload["dock_distance"], 0)
+
+    def test_invalid_motion_settings(self):
+        for kwargs in (
+            {"axis": "diagonal"},
+            {"snap_grid": -1},
+            {"snap_grid": 0},
+            {"snap_grid": float("inf")},
+            {"snap_grid": float("nan")},
+            {"dock": "middle"},
+            {"dock_distance": 10},
+            {"dock": "nearest", "dock_distance": -1},
+            {"dock": "nearest", "dock_distance": float("inf")},
+            {"dock": "nearest", "dock_distance": float("nan")},
+            {"axis": ft.Axis.HORIZONTAL, "dock": "bottom"},
+            {"axis": ft.Axis.VERTICAL, "dock": "right"},
         ):
             with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
                 Movable(**kwargs).before_update()

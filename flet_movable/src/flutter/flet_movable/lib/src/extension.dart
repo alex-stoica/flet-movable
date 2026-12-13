@@ -21,6 +21,11 @@ class Extension extends FletExtension {
             control.getDouble('item_height', 72)!,
           ),
           padding: control.getDouble('edge_padding', 8)!,
+          autoSize: control.getBool('auto_size', false)!,
+          axis: control.getAxis('axis'),
+          snapGrid: control.getDouble('snap_grid'),
+          dock: Dock.values.asNameMap()[control.getString('dock')],
+          dockDistance: control.getDouble('dock_distance'),
           haptic: control.getBool('haptic', true)!,
           enabled: !control.disabled,
           longPressDuration: Duration(

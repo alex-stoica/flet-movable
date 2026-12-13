@@ -1,8 +1,8 @@
 [project]
 name = "flet-movable"
-version = "0.2.1"
-description = "Native bounded dragging for Flet controls"
-readme = {text = "Native bounded dragging for Flet. See the repository for usage and compatibility.", content-type = "text/plain"}
+version = "0.3.0"
+description = "Drag Flet controls within bounds, snap to a grid or dock to an edge"
+readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{name = "Alex Stoica"}]
@@ -22,7 +22,7 @@ exclude = ["**/build/**", "**/.dart_tool/**", "**/__pycache__/**", "**/test/**",
 packages = ["src/flet_movable", "src/flutter"]
 
 [tool.hatch.build.targets.sdist]
-include = ["src", "pyproject.toml", "LICENSE"]
+include = ["src", "README.md", "pyproject.toml", "LICENSE"]
 
 [build-system]
 requires = ["hatchling>=1.27,<2"]

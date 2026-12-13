@@ -3,6 +3,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 
+enum Dock { nearest, left, right, top, bottom }
+
 class MovableSurface extends StatefulWidget {
   const MovableSurface({
     super.key,
@@ -10,6 +12,11 @@ class MovableSurface extends StatefulWidget {
     required this.position,
     required this.itemSize,
     required this.onEnd,
+    this.autoSize = false,
+    this.axis,
+    this.snapGrid,
+    this.dock,
+    this.dockDistance,
     this.padding = 8,
     this.haptic = true,
     this.enabled = true,
@@ -26,6 +33,11 @@ class MovableSurface extends StatefulWidget {
   final Widget child;
   final Offset position;
   final Size itemSize;
+  final bool autoSize;
+  final Axis? axis;
+  final double? snapGrid;
+  final Dock? dock;
+  final double? dockDistance;
   final double padding;
   final bool haptic;
   final bool enabled;
@@ -41,58 +53,122 @@ class MovableSurface extends StatefulWidget {
   State<MovableSurface> createState() => _MovableSurfaceState();
 }
 
+class _ItemLayout extends SingleChildLayoutDelegate {
+  _ItemLayout(this.fixedSize, this.place, Listenable motion)
+    : super(relayout: motion);
+
+  final Size? fixedSize;
+  final Offset Function(Size) place;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
+    final size = fixedSize;
+    if (size == null) return constraints.loosen();
+    return BoxConstraints.tight(constraints.loosen().constrain(size));
+  }
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) => place(childSize);
+
+  @override
+  bool shouldRelayout(_ItemLayout oldDelegate) => true;
+}
+
 class _MovableSurfaceState extends State<MovableSurface> {
-  late final ValueNotifier<Offset> _position = ValueNotifier(widget.position);
+  late Offset _position = widget.position;
+  final _motion = ValueNotifier(Offset.zero);
+  Dock? _edge;
   int? _pointerId;
   Offset? _pointerOrigin;
-  Offset? _itemOrigin;
   Size _area = Size.zero;
-  Size _item = Size.zero;
+  Size? _item;
   Size? _viewport;
-  bool _hasLayout = false;
+  Rect _bounds = Rect.zero;
   int _layoutEpoch = 0;
 
-  Offset _bounded(Offset value) {
-    final maxX = math.max(0.0, _area.width - _item.width);
-    final maxY = math.max(0.0, _area.height - _item.height);
-    final padX = math.min(widget.padding, maxX / 2);
-    final padY = math.min(widget.padding, maxY / 2);
-    return Offset(
-      value.dx.clamp(padX, maxX - padX),
-      value.dy.clamp(padY, maxY - padY),
+  Offset _bounded(Offset p) => Offset(
+    p.dx.clamp(_bounds.left, _bounds.right),
+    p.dy.clamp(_bounds.top, _bounds.bottom),
+  );
+
+  Offset _pinned(Offset p, Dock? edge) => switch (edge) {
+    Dock.left => Offset(_bounds.left, p.dy),
+    Dock.right => Offset(_bounds.right, p.dy),
+    Dock.top => Offset(p.dx, _bounds.top),
+    Dock.bottom => Offset(p.dx, _bounds.bottom),
+    _ => p,
+  };
+
+  Dock? _target(Offset p) {
+    if (widget.dock == null) return null;
+    Dock? best;
+    var limit = widget.dockDistance ?? double.infinity;
+    for (final edge in [Dock.left, Dock.right, Dock.top, Dock.bottom]) {
+      if (widget.dock != Dock.nearest && edge != widget.dock) continue;
+      final horizontal = edge == Dock.left || edge == Dock.right;
+      if (horizontal
+          ? widget.axis == Axis.vertical || _bounds.width == 0
+          : widget.axis == Axis.horizontal || _bounds.height == 0)
+        continue;
+      final distance = (p - _pinned(p, edge)).distance;
+      if (distance <= limit && (best == null || distance < limit)) {
+        best = edge;
+        limit = distance;
+      }
+    }
+    return best;
+  }
+
+  Offset _snapped(Offset p) {
+    final grid = widget.snapGrid;
+    if (grid == null) return p;
+    double snap(double value, double start) =>
+        start + ((value - start) / grid).roundToDouble() * grid;
+    return _bounded(
+      Offset(
+        widget.axis == Axis.vertical ? p.dx : snap(p.dx, _bounds.left),
+        widget.axis == Axis.horizontal ? p.dy : snap(p.dy, _bounds.top),
+      ),
     );
   }
 
   @override
   void didUpdateWidget(MovableSurface oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.position != widget.position) {
+    if (widget.dock != oldWidget.dock || widget.axis != oldWidget.axis) {
+      _edge = null;
+    }
+    if (oldWidget.position != widget.position && widget.position != _position) {
       _layoutEpoch++;
       _pointerId = null;
-      if (_pointerOrigin != null) {
-        _itemOrigin = widget.position;
-        _cancel('position_changed', rebuild: false, deferNotification: true);
-      }
-      _position.value = widget.position;
+      _edge = null;
+      _position = widget.position;
+      _cancel('position_changed', rebuild: false, deferNotification: true);
     } else if (!widget.enabled) {
       _cancel('disabled', rebuild: false);
-    } else if (oldWidget.longPressDuration != widget.longPressDuration) {
+    } else if (oldWidget.longPressDuration != widget.longPressDuration ||
+        oldWidget.axis != widget.axis ||
+        oldWidget.snapGrid != widget.snapGrid ||
+        oldWidget.dock != widget.dock ||
+        oldWidget.dockDistance != widget.dockDistance ||
+        oldWidget.autoSize != widget.autoSize ||
+        oldWidget.padding != widget.padding) {
       _cancel('configuration_changed', rebuild: false);
     }
   }
 
   @override
   void dispose() {
-    _position.dispose();
+    _motion.dispose();
     super.dispose();
   }
 
   void _start(LongPressStartDetails details) {
     _pointerOrigin = details.globalPosition;
-    _itemOrigin = _bounded(_position.value);
+    _motion.value = _position;
     if (widget.haptic) HapticFeedback.mediumImpact();
     setState(() {});
-    widget.onStart?.call(_itemOrigin!);
+    widget.onStart?.call(_position);
   }
 
   void _cancel(
@@ -101,39 +177,76 @@ class _MovableSurfaceState extends State<MovableSurface> {
     bool deferNotification = false,
   }) {
     if (_pointerOrigin == null) return;
-    final position = _bounded(_itemOrigin!);
     _pointerOrigin = null;
-    _itemOrigin = null;
     _pointerId = null;
-    _position.value = position;
     if (rebuild) setState(() {});
     if (deferNotification) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _pointerOrigin == null)
-          widget.onCancel?.call(_bounded(_position.value), reason);
+        if (mounted && _pointerOrigin == null) {
+          widget.onCancel?.call(_position, reason);
+        }
       });
     } else {
-      widget.onCancel?.call(position, reason);
+      widget.onCancel?.call(_position, reason);
     }
   }
 
-  void _move(LongPressMoveUpdateDetails details) {
-    if (_pointerOrigin == null) return;
-    _position.value = _bounded(
-      _itemOrigin! + details.globalPosition - _pointerOrigin!,
+  Offset _candidate(Offset pointer) {
+    final delta = pointer - _pointerOrigin!;
+    return _bounded(
+      _position +
+          Offset(
+            widget.axis == Axis.vertical ? 0 : delta.dx,
+            widget.axis == Axis.horizontal ? 0 : delta.dy,
+          ),
     );
+  }
+
+  void _move(LongPressMoveUpdateDetails details) {
+    if (_pointerOrigin != null)
+      _motion.value = _candidate(details.globalPosition);
   }
 
   void _end(LongPressEndDetails details) {
     if (_pointerOrigin == null) return;
-    final position = _bounded(
-      _itemOrigin! + details.globalPosition - _pointerOrigin!,
-    );
-    _position.value = position;
+    final drop = _candidate(details.globalPosition);
+    _edge = _target(drop);
+    _position = _pinned(_snapped(drop), _edge);
     _pointerOrigin = null;
-    _itemOrigin = null;
     setState(() {});
-    widget.onEnd(position);
+    widget.onEnd(_position);
+  }
+
+  Offset _place(Size item) {
+    if (_item != item) {
+      _item = item;
+      if (_pointerOrigin != null) {
+        _cancel('layout_changed', rebuild: false, deferNotification: true);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) setState(() {});
+        });
+      }
+    }
+    final maxX = math.max(0.0, _area.width - item.width);
+    final maxY = math.max(0.0, _area.height - item.height);
+    final padX = math.min(widget.padding, maxX / 2);
+    final padY = math.min(widget.padding, maxY / 2);
+    _bounds = Rect.fromLTRB(padX, padY, maxX - padX, maxY - padY);
+    if (_pointerOrigin != null) return _motion.value;
+    final bounded = _pinned(_bounded(_position), _edge);
+    if (bounded != _position) {
+      _position = bounded;
+      final epoch = _layoutEpoch;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted &&
+            epoch == _layoutEpoch &&
+            _pointerOrigin == null &&
+            _position == bounded) {
+          widget.onClamp?.call(bounded);
+        }
+      });
+    }
+    return bounded;
   }
 
   @override
@@ -143,94 +256,62 @@ class _MovableSurfaceState extends State<MovableSurface> {
       if (!area.isFinite) {
         return const Text('Movable requires bounded width and height');
       }
-      final item = Size(
-        math.min(widget.itemSize.width, area.width),
-        math.min(widget.itemSize.height, area.height),
-      );
       final viewport = MediaQuery.maybeSizeOf(context);
-      final changed =
-          _hasLayout &&
-          (_area != area || _item != item || _viewport != viewport);
-      _area = area;
-      _item = item;
-      _viewport = viewport;
-      _hasLayout = true;
-      if (changed) {
+      if (_item != null && (_area != area || _viewport != viewport)) {
         _layoutEpoch++;
         _cancel('layout_changed', rebuild: false, deferNotification: true);
         _pointerId = null;
       }
-      final bounded = _bounded(_position.value);
-      if (bounded != _position.value) {
-        _position.value = bounded;
-        final epoch = _layoutEpoch;
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted &&
-              epoch == _layoutEpoch &&
-              _pointerOrigin == null &&
-              _position.value == bounded) {
-            widget.onClamp?.call(bounded);
-          }
-        });
-      }
-      return Stack(
-        children: [
-          ValueListenableBuilder<Offset>(
-            valueListenable: _position,
-            child: Listener(
-              onPointerDown: (event) => _pointerId ??= event.pointer,
-              onPointerUp: (event) {
-                if (_pointerId == event.pointer) _pointerId = null;
-              },
-              onPointerCancel: (event) {
-                if (_pointerId == event.pointer) {
-                  _cancel('pointer_cancelled');
-                  _pointerId = null;
-                }
-              },
-              child: RawGestureDetector(
-                key: ValueKey((widget.longPressDuration, _layoutEpoch)),
-                behavior: HitTestBehavior.opaque,
-                gestures: widget.enabled
-                    ? {
-                        LongPressGestureRecognizer:
-                            GestureRecognizerFactoryWithHandlers<
-                              LongPressGestureRecognizer
-                            >(
-                              () => LongPressGestureRecognizer(
-                                duration: widget.longPressDuration,
-                              ),
-                              (recognizer) => recognizer
-                                ..onLongPressStart = _start
-                                ..onLongPressMoveUpdate = _move
-                                ..onLongPressEnd = _end
-                                ..onLongPressCancel = () =>
-                                    _cancel('gesture_cancelled'),
-                            ),
-                      }
-                    : {},
-                child: DecoratedBox(
-                  position: DecorationPosition.foreground,
-                  decoration: BoxDecoration(
-                    borderRadius: widget.dragBorderRadius,
-                    border: _pointerOrigin == null ? null : widget.dragBorder,
-                  ),
-                  child: RepaintBoundary(child: widget.child),
-                ),
+      _area = area;
+      _viewport = viewport;
+      return CustomSingleChildLayout(
+        delegate: _ItemLayout(
+          widget.autoSize ? null : widget.itemSize,
+          _place,
+          _motion,
+        ),
+        child: Listener(
+          onPointerDown: (event) => _pointerId ??= event.pointer,
+          onPointerUp: (event) {
+            if (_pointerId == event.pointer) _pointerId = null;
+          },
+          onPointerCancel: (event) {
+            if (_pointerId == event.pointer) {
+              _cancel('pointer_cancelled');
+              _pointerId = null;
+            }
+          },
+          child: RawGestureDetector(
+            key: ValueKey((widget.longPressDuration, _layoutEpoch)),
+            behavior: HitTestBehavior.opaque,
+            gestures: widget.enabled
+                ? {
+                    LongPressGestureRecognizer:
+                        GestureRecognizerFactoryWithHandlers<
+                          LongPressGestureRecognizer
+                        >(
+                          () => LongPressGestureRecognizer(
+                            duration: widget.longPressDuration,
+                          ),
+                          (recognizer) => recognizer
+                            ..onLongPressStart = _start
+                            ..onLongPressMoveUpdate = _move
+                            ..onLongPressEnd = _end
+                            ..onLongPressCancel = () =>
+                                _cancel('gesture_cancelled'),
+                        ),
+                  }
+                : {},
+            child: DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: BoxDecoration(
+                borderRadius: widget.dragBorderRadius,
+                border: _pointerOrigin == null ? null : widget.dragBorder,
               ),
+              child: RepaintBoundary(child: widget.child),
             ),
-            builder: (context, position, child) {
-              final bounded = _bounded(position);
-              return Positioned(
-                left: bounded.dx,
-                top: bounded.dy,
-                width: _item.width,
-                height: _item.height,
-                child: child!,
-              );
-            },
           ),
-        ],
+        ),
       );
     },
   );

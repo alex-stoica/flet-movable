@@ -22,7 +22,7 @@ async def main(page: ft.Page):
         status.update()
 
     def started(e):
-        status.value = "START - native movement"
+        status.value = "Dragging timer" if e.control is timer else "Dragging card"
         status.update()
 
     def cancelled(e):
@@ -39,6 +39,9 @@ async def main(page: ft.Page):
     timer = Movable(
         x=24,
         y=55,
+        snap_grid=16,
+        dock="nearest",
+        dock_distance=32,
         item_width=260,
         item_height=88,
         on_move_end=dropped,
@@ -54,7 +57,7 @@ async def main(page: ft.Page):
                     ft.Column(
                         [
                             clock,
-                            ft.Text("0.5 s / green outline", size=11, color="#91A1B8"),
+                            ft.Text("16 px grid / 32 px dock", size=11, color="#91A1B8"),
                         ],
                         spacing=0,
                         tight=True,
@@ -72,8 +75,9 @@ async def main(page: ft.Page):
         drag_border=None,
         x=65,
         y=215,
-        item_width=220,
-        item_height=100,
+        auto_size=True,
+        axis=ft.Axis.HORIZONTAL,
+        dock="nearest",
         on_move_end=dropped,
         on_move_start=started,
         on_move_cancel=cancelled,
@@ -83,9 +87,10 @@ async def main(page: ft.Page):
             padding=18,
             content=ft.Column(
                 [
-                    ft.Text("Move this card too", size=17, weight=ft.FontWeight.W_600),
-                    ft.Text("1.2 s / no outline", size=12),
+                    ft.Text("Side to side", size=17, weight=ft.FontWeight.W_600),
+                    ft.Text("Hold 1.2 s to dock", size=12),
                 ],
+                tight=True,
                 spacing=8,
             ),
         ),
@@ -95,7 +100,7 @@ async def main(page: ft.Page):
             [
                 ft.Text("Movable", size=32, weight=ft.FontWeight.BOLD),
                 ft.Text(
-                    "Hold until it vibrates, then drag without lifting your finger.",
+                    "Hold and drag the timer. Drop near an edge to keep it there.",
                     size=14,
                     color="#91A1B8",
                 ),
