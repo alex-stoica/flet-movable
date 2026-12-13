@@ -409,4 +409,46 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+  testWidgets('resize syncs the clamp and backend movement interrupts a drag', (
+    tester,
+  ) async {
+    final clamped = <Offset>[];
+    final cancelled = <String>[];
+    final dropped = <Offset>[];
+    const item = ValueKey('movable');
+    Widget host(double width, Offset position) => MaterialApp(
+      home: Align(
+        alignment: Alignment.topLeft,
+        child: SizedBox(
+          width: width,
+          height: 300,
+          child: MovableSurface(
+            position: position,
+            itemSize: const Size(100, 50),
+            haptic: false,
+            onEnd: dropped.add,
+            onClamp: clamped.add,
+            onCancel: (p, reason) => cancelled.add(reason),
+            child: const ColoredBox(key: item, color: Colors.blue),
+          ),
+        ),
+      ),
+    );
+    const original = Offset(220, 30);
+    await tester.pumpWidget(host(400, original));
+    await tester.pumpWidget(host(200, original));
+    expect(clamped, [const Offset(92, 30)]);
+    await tester.pumpWidget(host(400, original));
+    expect(tester.getTopLeft(find.byKey(item)), clamped.single);
+    final gesture = await tester.startGesture(const Offset(120, 45));
+    await tester.pump(const Duration(milliseconds: 600));
+    await gesture.moveBy(const Offset(45, 70));
+    const updated = Offset(20, 140);
+    await tester.pumpWidget(host(400, updated));
+    await gesture.up();
+    await tester.pump();
+    expect(tester.getTopLeft(find.byKey(item)), updated);
+    expect(cancelled, ['position_changed']);
+    expect(dropped, isEmpty);
+  });
 }

@@ -1,13 +1,16 @@
 # Changelog
 
+## 0.2.1
+
+Resize syncs position. Backend moves cancel drags.
+
 ## 0.2.0
 
-- Require Python 3.13 or newer.
+Python 3.13+.
 
 ## 0.1.0
 
-- Native bounded dragging; configurable hold, outline and haptics.
-- Start/end/cancel events; cancellation restores position.
-- Cancel gestures on viewport/container resizing.
+Bounded native drag, adjustable hold/outline/haptics, start/end/cancel events.
+Viewport/container resizing cancels and restores position.
 
-Experimental; Android, Flet 1.1.0/1.1.2 tested. Rotation covered automatically; device verification pending.
+Experimental. Android-tested (Flet 1.1.0/1.1.2). Rotation tests automated, device check pending.

@@ -32,6 +32,8 @@ class Extension extends FletExtension {
           dragBorderRadius:
               control.getBorderRadius('drag_border_radius') ??
               BorderRadius.zero,
+          onClamp: (position) =>
+              control.updateProperties({'x': position.dx, 'y': position.dy}),
           onStart: (position) => control.triggerEvent(
             'move_start',
             jsonEncode({'x': position.dx, 'y': position.dy}),

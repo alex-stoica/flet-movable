@@ -15,6 +15,7 @@ class MovableSurface extends StatefulWidget {
     this.enabled = true,
     this.onStart,
     this.onCancel,
+    this.onClamp,
     this.longPressDuration = const Duration(milliseconds: 500),
     this.dragBorder = const Border.fromBorderSide(
       BorderSide(color: Color(0xFF65D9C2), width: 2),
@@ -33,6 +34,7 @@ class MovableSurface extends StatefulWidget {
   final BorderRadius dragBorderRadius;
   final ValueChanged<Offset> onEnd;
   final ValueChanged<Offset>? onStart;
+  final ValueChanged<Offset>? onClamp;
   final void Function(Offset position, String reason)? onCancel;
 
   @override
@@ -64,13 +66,18 @@ class _MovableSurfaceState extends State<MovableSurface> {
   @override
   void didUpdateWidget(MovableSurface oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!widget.enabled) {
+    if (oldWidget.position != widget.position) {
+      _layoutEpoch++;
+      _pointerId = null;
+      if (_pointerOrigin != null) {
+        _itemOrigin = widget.position;
+        _cancel('position_changed', rebuild: false, deferNotification: true);
+      }
+      _position.value = widget.position;
+    } else if (!widget.enabled) {
       _cancel('disabled', rebuild: false);
     } else if (oldWidget.longPressDuration != widget.longPressDuration) {
       _cancel('configuration_changed', rebuild: false);
-    }
-    if (oldWidget.position != widget.position && _pointerOrigin == null) {
-      _position.value = widget.position;
     }
   }
 
@@ -102,7 +109,8 @@ class _MovableSurfaceState extends State<MovableSurface> {
     if (rebuild) setState(() {});
     if (deferNotification) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) widget.onCancel?.call(position, reason);
+        if (mounted && _pointerOrigin == null)
+          widget.onCancel?.call(_bounded(_position.value), reason);
       });
     } else {
       widget.onCancel?.call(position, reason);
@@ -151,6 +159,19 @@ class _MovableSurfaceState extends State<MovableSurface> {
         _layoutEpoch++;
         _cancel('layout_changed', rebuild: false, deferNotification: true);
         _pointerId = null;
+      }
+      final bounded = _bounded(_position.value);
+      if (bounded != _position.value) {
+        _position.value = bounded;
+        final epoch = _layoutEpoch;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted &&
+              epoch == _layoutEpoch &&
+              _pointerOrigin == null &&
+              _position.value == bounded) {
+            widget.onClamp?.call(bounded);
+          }
+        });
       }
       return Stack(
         children: [
