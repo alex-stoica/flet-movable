@@ -37,6 +37,15 @@ def validate_release(current, previous, changelog, old_changelog=""):
             raise ValueError("Update release notes for the major/minor change")
 
 
+def previous_tag(current):
+    tags = subprocess.check_output(
+        ["git", "tag", "--merged", "HEAD", "--list", "v*"], cwd=ROOT, text=True
+    )
+    versions = [tag for tag in tags.splitlines() if re.fullmatch(r"v(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", tag)]
+    return max((tag for tag in versions if version_tuple(tag[1:]) < version_tuple(current)),
+               key=lambda tag: version_tuple(tag[1:]), default=None)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--base", default="")
@@ -52,6 +61,8 @@ def main():
         raise ValueError("Python, Flutter and demo versions must match")
     previous = None
     old_notes = ""
+    if args.tag and not args.base:
+        args.base = previous_tag(current)
     if args.base and set(args.base) != {"0"}:
         previous_text = subprocess.check_output(
             ["git", "show", f"{args.base}:{PACKAGE}"], cwd=ROOT, text=True
@@ -67,7 +78,7 @@ def main():
     if args.notes_output:
         notes = release_notes(changelog, current)
         if not notes:
-            raise ValueError("Tagged releases require release notes")
+            notes = f"Patch release {current}."
         args.notes_output.write_text(notes + "\n")
     print(f"Release policy passed: {current}")
 

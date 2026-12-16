@@ -4,6 +4,29 @@ from tools.check_release import release_notes, validate_release
 
 
 class ReleasePolicyTests(unittest.TestCase):
+    def test_patch_tag_can_skip_notes(self):
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        from tools import check_release
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            dart = root / "flet_movable/src/flutter/flet_movable/pubspec.yaml"
+            dart.parent.mkdir(parents=True)
+            dart.write_text("version: 0.3.1")
+            for name in (check_release.PACKAGE, "pyproject.toml"):
+                (root / name).write_text('[project]\nversion = "0.3.1"')
+            (root / "CHANGELOG.md").write_text("")
+            notes = root / "notes"
+            with patch.object(check_release, "ROOT", root), patch("sys.argv", [
+                "check_release", "--tag", "v0.3.1", "--notes-output", str(notes)
+            ]), patch("subprocess.check_output", side_effect=[
+                "v0.3.1\nv0.2.0\nv0.3.0\n", '[project]\nversion = "0.3.0"', ""
+            ]) as git:
+                check_release.main()
+                self.assertIn("v0.3.0:", git.call_args_list[1].args[0][2])
+            self.assertIn("0.3.1", notes.read_text())
+
     def test_minor_requires_notes(self):
         with self.assertRaises(ValueError):
             validate_release("0.2.0", "0.1.0", "")

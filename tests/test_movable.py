@@ -12,6 +12,8 @@ from flet_movable import Movable
 class MovableTests(unittest.TestCase):
     def test_invalid_geometry_and_duration(self):
         for kwargs in (
+            {"long_press_duration": 1e308},
+            {"snap_grid": 1e-323},
             {"long_press_duration": -1},
             {"x": float("nan")},
             {"y": float("inf")},

@@ -7,6 +7,10 @@ class Extension extends FletExtension {
   @override
   Widget? createWidget(Key? key, Control control) {
     if (control.type != 'movable') return null;
+    final micros = control.getDouble('long_press_duration', 0.5)! * 1000000;
+    if (!micros.isFinite || micros < 0 || micros >= 9223372036854775808.0) {
+      throw ArgumentError.value(micros, 'long_press_duration');
+    }
     return LayoutControl(
       key: key,
       control: control,
@@ -28,11 +32,7 @@ class Extension extends FletExtension {
           dockDistance: control.getDouble('dock_distance'),
           haptic: control.getBool('haptic', true)!,
           enabled: !control.disabled,
-          longPressDuration: Duration(
-            microseconds:
-                (control.getDouble('long_press_duration', 0.5)! * 1000000)
-                    .round(),
-          ),
+          longPressDuration: Duration(microseconds: micros.round()),
           dragBorder: control.getBorder('drag_border', Theme.of(context)),
           dragBorderRadius:
               control.getBorderRadius('drag_border_radius') ??

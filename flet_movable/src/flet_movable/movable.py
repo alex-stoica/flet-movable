@@ -44,14 +44,15 @@ class Movable(ft.LayoutControl):
             value = getattr(self, name)
             if not math.isfinite(value):
                 raise ValueError(f"{name} must be finite")
-        if self.long_press_duration < 0:
-            raise ValueError("long_press_duration must be nonnegative seconds")
+        if not 0 <= self.long_press_duration < 2**63 / 1_000_000:
+            raise ValueError("long_press_duration must fit nonnegative 64-bit microseconds")
         if self.item_width <= 0 or self.item_height <= 0 or self.edge_padding < 0:
             raise ValueError("Dimensions must be positive; padding nonnegative")
         if self.axis is not None and not isinstance(self.axis, ft.Axis):
             raise ValueError("axis must be a Flet Axis")
         if self.snap_grid is not None and (
             not math.isfinite(self.snap_grid) or self.snap_grid <= 0
+            or not math.isfinite(max(1, abs(self.x), abs(self.y), self.item_width, self.item_height) / self.snap_grid)
         ):
             raise ValueError("snap_grid must be finite and positive")
         if self.dock not in (None, "nearest", "left", "right", "top", "bottom"):

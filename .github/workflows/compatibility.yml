@@ -24,7 +24,12 @@ jobs:
       - name: Check release notes
         env:
           BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: python tools/check_release.py --base "$BASE_REF"
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            python tools/check_release.py --tag "$GITHUB_REF_NAME"
+          else
+            python tools/check_release.py --base "$BASE_REF"
+          fi
 
   python:
     runs-on: ubuntu-latest

@@ -122,8 +122,13 @@ class _MovableSurfaceState extends State<MovableSurface> {
   Offset _snapped(Offset p) {
     final grid = widget.snapGrid;
     if (grid == null) return p;
-    double snap(double value, double start) =>
-        start + ((value - start) / grid).roundToDouble() * grid;
+    double snap(double value, double start) {
+      final units = (value - start) / grid;
+      if (!units.isFinite) return value;
+      final snapped = start + units.roundToDouble() * grid;
+      return snapped.isFinite ? snapped : value;
+    }
+
     return _bounded(
       Offset(
         widget.axis == Axis.vertical ? p.dx : snap(p.dx, _bounds.left),
