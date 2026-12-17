@@ -3,6 +3,42 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flet_movable/src/movable_surface.dart';
 
 void main() {
+  testWidgets('drag tracks the pointer under parent zoom', (tester) async {
+    for (final scale in [2.0, 0.5, 1.0]) {
+      final drops = <Offset>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Transform.scale(
+            scale: scale,
+            alignment: Alignment.topLeft,
+            child: MovableSurface(
+              key: ValueKey(scale),
+              position: const Offset(20, 30),
+              itemSize: const Size(100, 70),
+              haptic: false,
+              onEnd: drops.add,
+              child: const ColoredBox(
+                key: ValueKey('item'),
+                color: Colors.blue,
+              ),
+            ),
+          ),
+        ),
+      );
+      final item = find.byKey(const ValueKey('item'));
+      final before = tester.getTopLeft(item);
+      final gesture = await tester.startGesture(tester.getCenter(item));
+      await tester.pump(const Duration(milliseconds: 600));
+      const delta = Offset(40, 20);
+      await gesture.moveBy(delta);
+      await tester.pump();
+      expect(tester.getTopLeft(item) - before, delta);
+      await gesture.up();
+      await tester.pump();
+      expect(drops.single, const Offset(20, 30) + delta / scale);
+    }
+  });
+
   testWidgets('moves locally, clamps, and reports only on release', (
     tester,
   ) async {

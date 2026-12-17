@@ -42,7 +42,7 @@ class Movable(ft.LayoutControl):
             "long_press_duration",
         ):
             value = getattr(self, name)
-            if not math.isfinite(value):
+            if isinstance(value, bool) or not math.isfinite(value):
                 raise ValueError(f"{name} must be finite")
         if not 0 <= self.long_press_duration < 2**63 / 1_000_000:
             raise ValueError("long_press_duration must fit nonnegative 64-bit microseconds")
@@ -51,7 +51,7 @@ class Movable(ft.LayoutControl):
         if self.axis is not None and not isinstance(self.axis, ft.Axis):
             raise ValueError("axis must be a Flet Axis")
         if self.snap_grid is not None and (
-            not math.isfinite(self.snap_grid) or self.snap_grid <= 0
+            isinstance(self.snap_grid, bool) or not math.isfinite(self.snap_grid) or self.snap_grid <= 0
             or not math.isfinite(max(1, abs(self.x), abs(self.y), self.item_width, self.item_height) / self.snap_grid)
         ):
             raise ValueError("snap_grid must be finite and positive")
@@ -63,6 +63,7 @@ class Movable(ft.LayoutControl):
             raise ValueError("dock conflicts with axis")
         if self.dock_distance is not None and (
             self.dock is None
+            or isinstance(self.dock_distance, bool)
             or not math.isfinite(self.dock_distance)
             or self.dock_distance < 0
         ):

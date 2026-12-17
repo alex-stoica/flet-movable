@@ -61,7 +61,7 @@ def main():
         raise ValueError("Python, Flutter and demo versions must match")
     previous = None
     old_notes = ""
-    if args.tag and not args.base:
+    if (args.tag and not args.base) or set(args.base) == {"0"}:
         args.base = previous_tag(current)
     if args.base and set(args.base) != {"0"}:
         previous_text = subprocess.check_output(

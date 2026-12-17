@@ -168,8 +168,11 @@ class _MovableSurfaceState extends State<MovableSurface> {
     super.dispose();
   }
 
+  Offset _local(Offset global) =>
+      (context.findRenderObject()! as RenderBox).globalToLocal(global);
+
   void _start(LongPressStartDetails details) {
-    _pointerOrigin = details.globalPosition;
+    _pointerOrigin = _local(details.globalPosition);
     _motion.value = _position;
     if (widget.haptic) HapticFeedback.mediumImpact();
     setState(() {});
@@ -197,7 +200,7 @@ class _MovableSurfaceState extends State<MovableSurface> {
   }
 
   Offset _candidate(Offset pointer) {
-    final delta = pointer - _pointerOrigin!;
+    final delta = _local(pointer) - _pointerOrigin!;
     return _bounded(
       _position +
           Offset(

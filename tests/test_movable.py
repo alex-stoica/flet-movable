@@ -58,6 +58,10 @@ class MovableTests(unittest.TestCase):
         for kwargs in (
             {"axis": "diagonal"},
             {"snap_grid": -1},
+            {"x": True},
+            {"long_press_duration": False},
+            {"snap_grid": True},
+            {"dock": "left", "dock_distance": False},
             {"snap_grid": 0},
             {"snap_grid": float("inf")},
             {"snap_grid": float("nan")},
