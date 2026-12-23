@@ -78,6 +78,7 @@ class _MovableSurfaceState extends State<MovableSurface> {
   late Offset _position = widget.position;
   final _motion = ValueNotifier(Offset.zero);
   Dock? _edge;
+  bool _restoreEdge = true;
   int? _pointerId;
   Offset? _pointerOrigin;
   Size _area = Size.zero;
@@ -142,11 +143,13 @@ class _MovableSurfaceState extends State<MovableSurface> {
     super.didUpdateWidget(oldWidget);
     if (widget.dock != oldWidget.dock || widget.axis != oldWidget.axis) {
       _edge = null;
+      _restoreEdge = true;
     }
     if (oldWidget.position != widget.position && widget.position != _position) {
       _layoutEpoch++;
       _pointerId = null;
       _edge = null;
+      _restoreEdge = true;
       _position = widget.position;
       _cancel('position_changed', rebuild: false, deferNotification: true);
     } else if (!widget.enabled) {
@@ -241,6 +244,11 @@ class _MovableSurfaceState extends State<MovableSurface> {
     final padY = math.min(widget.padding, maxY / 2);
     _bounds = Rect.fromLTRB(padX, padY, maxX - padX, maxY - padY);
     if (_pointerOrigin != null) return _motion.value;
+    if (_restoreEdge && _bounds.width + _bounds.height > 0) {
+      final edge = _target(_position);
+      if (_pinned(_position, edge) == _position) _edge = edge;
+      _restoreEdge = false;
+    }
     final bounded = _pinned(_bounded(_position), _edge);
     if (bounded != _position) {
       _position = bounded;

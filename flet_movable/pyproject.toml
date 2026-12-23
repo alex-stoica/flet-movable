@@ -1,6 +1,6 @@
 [project]
 name = "flet-movable"
-version = "0.3.1"
+version = "0.3.2"
 description = "Drag Flet controls within bounds, snap to a grid or dock to an edge"
 readme = "README.md"
 license = "MIT"

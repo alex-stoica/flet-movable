@@ -132,6 +132,24 @@ void main() {
     expect(tester.getTopLeft(item), const Offset(264, 88));
   });
 
+  testWidgets('restored edges follow resize without dragging', (tester) async {
+    Widget surface(double width, Offset p) => host(
+      dock: Dock.nearest,
+      position: p,
+      area: Size(width, 300),
+    );
+    const right = Offset(292, 120);
+    await tester.pumpWidget(surface(400, right));
+    await tester.pumpWidget(surface(500, right));
+    expect(tester.getTopLeft(item), const Offset(392, 120));
+    await tester.pumpWidget(surface(500, const Offset(391, 120)));
+    await tester.pumpWidget(surface(600, const Offset(391, 120)));
+    expect(tester.getTopLeft(item), const Offset(391, 120));
+    await tester.pumpWidget(surface(600, const Offset(492, 120)));
+    await tester.pumpWidget(surface(500, const Offset(492, 120)));
+    expect(tester.getTopLeft(item), const Offset(392, 120));
+  });
+
   testWidgets('docking survives echoed coordinates, parent and child resize', (
     tester,
   ) async {
